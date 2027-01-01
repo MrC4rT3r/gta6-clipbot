@@ -189,6 +189,7 @@ async function login(request, env) {
   const q = new URLSearchParams({
     client_key: env.TIKTOK_CLIENT_KEY, scope: SCOPES, response_type: "code",
     redirect_uri: redirectUri(request), state,
+    disable_auto_auth: "1",   // always show the consent screen, even if already authorized
   });
   return new Response(null, {
     status: 302,
