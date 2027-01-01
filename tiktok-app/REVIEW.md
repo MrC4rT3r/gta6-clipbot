@@ -44,6 +44,8 @@ Login Kit (user.info.basic): the user taps "Continue with TikTok" and authorizes
 Content Posting API – Direct Post (video.publish): on the upload page the user selects a video and sees a preview, writes the caption, must manually choose the privacy level (options come from creator_info, no default is preselected), chooses whether to allow comments, duets and stitches (unchecked by default, disabled when the creator has them off), and can disclose commercial content (Your brand / Branded content, with the matching labels; branded content cannot be private). The consent text with TikTok's Music Usage Confirmation (and Branded Content Policy when applicable) is shown next to the Post button. After posting, the app polls the publish status and tells the user that processing may take a few minutes.
 
 Tokens are kept only in a signed, HttpOnly, Secure session cookie in the user's own browser (no database) and can be revoked at any time from TikTok settings.
+
+video.upload is included by default with the Content Posting API; this app does not use it (it only uses Direct Post with video.publish).
 ```
 
 **Demo video:** o vídeo que gravaste.
