@@ -133,13 +133,22 @@ async function home(request, env) {
       [pr, disclose, organic, branded].forEach((el) => el.onchange = refresh);
       f.onsubmit = async (e) => {
         e.preventDefault(); btn.disabled = true; msg.className = ""; msg.textContent = "Uploading…";
-        const r = await fetch("/api/publish", { method: "POST", body: new FormData(f) });
-        const j = await r.json();
+        const file = v.files[0], fd = new FormData(f), q = new URLSearchParams();
+        q.set("privacy", pr.value); q.set("title", fd.get("title") || ""); q.set("size", String(file.size));
+        for (const k of ["comment", "duet", "stitch", "brand_content", "brand_organic"]) if (fd.get(k)) q.set(k, "1");
+        let r, j;
+        try {
+          r = await fetch("/api/publish?" + q, { method: "POST", body: file,
+                          headers: { "Content-Type": file.type || "video/mp4" } });
+          const t = await r.text();
+          try { j = JSON.parse(t); } catch { j = { error: "Server error (" + r.status + "): " + t.slice(0, 200) }; }
+        } catch (err) { j = { error: "Network error: " + err.message }; r = { ok: false }; }
         if (!r.ok) { msg.className = "err"; msg.textContent = j.error || "Failed"; refresh(); return; }
         msg.textContent = "Uploaded. TikTok is processing the video…";
         for (let i = 0; i < 40; i++) {
           await new Promise((ok) => setTimeout(ok, 3000));
-          const s = await (await fetch("/api/status?id=" + encodeURIComponent(j.publish_id))).json();
+          let s = {};
+          try { s = await (await fetch("/api/status?id=" + encodeURIComponent(j.publish_id))).json(); } catch {}
           if (s.status === "PUBLISH_COMPLETE" || s.status === "SEND_TO_USER_INBOX") {
             msg.className = "ok";
             msg.textContent = "✅ Posted! It may take a few minutes for the video to appear on your profile.";
@@ -214,34 +223,43 @@ async function publish(request, env) {
   if (request.method !== "POST") return json({ error: "POST only" }, 405);
   const s = await getSession(request, env);
   if (!s) return json({ error: "Please log in again" }, 401);
-  const form = await request.formData();
-  const file = form.get("video");
-  const privacy = String(form.get("privacy") || "");
-  if (!file || typeof file === "string") return json({ error: "Choose a video" }, 400);
+  // The video is the raw request body and the options come in the URL: nothing is parsed or
+  // buffered here, so the free plan's CPU limit is never hit.
+  const q = new URL(request.url).searchParams;
+  const privacy = q.get("privacy") || "";
+  const size = Number(request.headers.get("Content-Length") || q.get("size") || 0);
   if (!privacy) return json({ error: "Choose who can view the video" }, 400);
-  const bytes = await file.arrayBuffer();
-  const size = bytes.byteLength;
+  if (!size || !request.body) return json({ error: "Choose a video" }, 400);
   if (size > 64 * 1024 * 1024) return json({ error: "Video too large (max 64 MB here)" }, 400);
 
   const init = await api(env, s.at, "/post/publish/video/init/", {
     post_info: {
-      title: String(form.get("title") || "").slice(0, 2200),
+      title: (q.get("title") || "").slice(0, 2200),
       privacy_level: privacy,
-      disable_comment: !form.get("comment"),
-      disable_duet: !form.get("duet"),
-      disable_stitch: !form.get("stitch"),
-      brand_content_toggle: !!form.get("brand_content"),
-      brand_organic_toggle: !!form.get("brand_organic"),
+      disable_comment: q.get("comment") !== "1",
+      disable_duet: q.get("duet") !== "1",
+      disable_stitch: q.get("stitch") !== "1",
+      brand_content_toggle: q.get("brand_content") === "1",
+      brand_organic_toggle: q.get("brand_organic") === "1",
       video_cover_timestamp_ms: 1000,
     },
     source_info: { source: "FILE_UPLOAD", video_size: size, chunk_size: size, total_chunk_count: 1 },
   });
+  let body;
+  if (typeof FixedLengthStream !== "undefined") {   // Cloudflare: stream straight through
+    const { readable, writable } = new FixedLengthStream(size);
+    request.body.pipeTo(writable);
+    body = readable;
+  } else {                                           // local tests (Node)
+    body = await request.arrayBuffer();
+  }
   const up = await fetch(init.data.upload_url, {
     method: "PUT",
-    headers: { "Content-Type": file.type || "video/mp4", "Content-Length": String(size), "Content-Range": `bytes 0-${size - 1}/${size}` },
-    body: bytes,
+    headers: { "Content-Type": request.headers.get("Content-Type") || "video/mp4",
+               "Content-Length": String(size), "Content-Range": `bytes 0-${size - 1}/${size}` },
+    body,
   });
-  if (!up.ok) return json({ error: `Upload failed (${up.status})` }, 502);
+  if (!up.ok) return json({ error: `Upload to TikTok failed (${up.status}): ${(await up.text()).slice(0, 200)}` }, 502);
   return json({ publish_id: init.data.publish_id });
 }
 
