@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from . import tiktok, youtube
+from . import tiktok, uploadpost, youtube
 from .common import ROOT, log, now_iso, save_state
 from .telegram import Telegram, owner_chat_ok
 
@@ -255,7 +255,8 @@ def publish_next(cfg, st, tg):
 
     use_yt = cfg["youtube"]["enabled"] and youtube.configured()
     use_tt = cfg["tiktok"]["enabled"] and tiktok.configured()
-    if not (use_yt or use_tt):
+    use_up = uploadpost.configured(cfg)
+    if not (use_yt or use_tt or use_up):
         clip["status"] = "published"
         clip["published"] = {"manual": now_iso()}
         tg.send_message(
@@ -281,7 +282,7 @@ def publish_next(cfg, st, tg):
         except Exception as e:
             errors.append(f"Ficheiro ({name}): {str(e)[:200]}")
     if not got_file:
-        use_yt = use_tt = False  # nothing to upload; counted as a failed attempt below
+        use_yt = use_tt = use_up = False  # nothing to upload; counted as a failed attempt below
     else:
         errors = []  # a fallback source worked
     if use_yt and "youtube" not in results:
@@ -299,6 +300,14 @@ def publish_next(cfg, st, tg):
             results["tiktok"] = tiktok.upload(path, clip["caption"], cfg["tiktok"]["privacy"])
         except Exception as e:
             errors.append(f"TikTok: {e}")
+
+    if use_up and "outras_redes" not in results:
+        try:
+            results["outras_redes"] = uploadpost.upload(path, clip["caption"], cfg)
+        except Exception as e:
+            # Other networks must not block YouTube: record the problem but don't retry the YouTube upload
+            results["outras_redes"] = f"falhou: {str(e)[:200]}"
+            log(f"Upload-Post: {e}")
 
     clip["attempts"] = clip.get("attempts", 0) + 1
     from .common import redact

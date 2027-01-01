@@ -36,7 +36,7 @@ games:
 
 # true  = o bot manda-te cada vídeo para o Telegram com ✅/❌ e só publica os aprovados (opção A)
 # false = tudo automático, sem perguntar (opção B)
-approval: true
+approval: false
 
 # Se num horário não houver vídeos aprovados, publica sozinho o mais visto que está à espera
 # (assim saem sempre 3 por dia). false = só publica o que aprovares.
@@ -48,6 +48,10 @@ search:
   min_views: 100          # ignorar clips com menos visualizações (mais alto = só os mais virais)
   min_duration: 8         # segundos
   max_waiting: 60         # máximo de vídeos à espera (por aprovar + na fila)
+  twitch_category:        # também os clips mais vistos de TODOS os canais na categoria GTA VI
+    enabled: true
+    languages: ["en"]
+    min_views: 300
   per_run: 10             # máximo de clips novos editados em cada procura (cada um demora ~2-3 min)
   time_budget_min: 60     # a procura pára de começar clips novos ao fim de X minutos (o GitHub corta aos 90)
   expire_hours: 48        # vídeos por aprovar há mais de X horas expiram e dão lugar a novos
@@ -56,7 +60,11 @@ search:
 # Para público internacional/EUA, a hora de Nova Iorque costuma ser a melhor referência.
 schedule:
   timezone: "America/New_York"
-  slots: ["12:30", "17:30", "20:30"]
+  slots: ["09:30", "12:30", "15:30", "18:30", "21:30"]   # 5 por dia (o limite grátis do YouTube é ~6)
+
+# Edição
+edit:
+  max_seconds: 45         # corta clips maiores (os Shorts curtos retêm mais); o início parado é cortado sozinho
 
 # Marca de água do TEU canal
 watermark:
@@ -96,6 +104,13 @@ youtube:
   enabled: true
   privacy: "public"       # até a app passar a auditoria da Google, o YouTube força "private"
   category_id: "20"       # 20 = Gaming
+
+# Outras redes (TikTok, Instagram, Facebook...) através do Upload-Post (upload-post.com).
+# Precisa do secret UPLOAD_POST_API_KEY e do nome do perfil que criares lá.
+uploadpost:
+  enabled: true
+  user: "ViceCityMoments"       # nome do perfil no Upload-Post (tem de ser igual)
+  platforms: ["tiktok", "instagram", "facebook"]
 
 tiktok:
   enabled: false

@@ -15,6 +15,8 @@ Bot que corre **na nuvem (GitHub Actions, grátis)**, sem precisar do teu PC:
 
 **Aprovar sem botões:** responde ao vídeo com `✅`, `ok`, `sim` ou `publicar` para aprovar, ou `❌`, `não` ou `rejeitar` para rejeitar.
 
+**Outras redes (TikTok, Instagram, Facebook):** com uma conta no upload-post.com ligada às tuas redes e o secret `UPLOAD_POST_API_KEY`, cada vídeo publicado no YouTube sai também nessas redes. Configura em `uploadpost:` no `config.yaml`.
+
 **Títulos com IA (grátis):** com o secret `GEMINI_API_KEY` (criado em aistudio.google.com/apikey), o Google Gemini lê a transcrição de cada clip e escreve um título chamativo. Sem a chave, usa o título original.
 
 **Título fraco?** No Telegram, responde à mensagem do vídeo com o título novo. O bot refaz o vídeo com esse título e manda-te a versão nova para aprovares.

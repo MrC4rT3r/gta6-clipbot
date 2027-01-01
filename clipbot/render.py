@@ -65,6 +65,18 @@ def transcribe(path, model_size, language, vad=True):
     return words
 
 
+def word_groups(words, max_words=3, max_gap=0.6):
+    groups, cur = [], []
+    for w in words:
+        if cur and (len(cur) >= max_words or w[0] - cur[-1][1] > max_gap):
+            groups.append(cur)
+            cur = []
+        cur.append(w)
+    if cur:
+        groups.append(cur)
+    return groups
+
+
 def group_words(words, max_words=3, max_gap=0.6):
     groups, cur = [], []
     for w in words:
@@ -104,7 +116,7 @@ ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Hook,DejaVu Sans,74,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,7,0,8,70,70,300,1
-Style: Sub,DejaVu Sans,86,&H0000FFFF,&H0000FFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,7,0,8,60,60,1330,1
+Style: Sub,DejaVu Sans,86,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,7,0,8,60,60,1330,1
 Style: Credit,DejaVu Sans,46,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,4,0,2,60,60,260,1
 Style: Mark,DejaVu Sans,44,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,3,0,9,50,50,110,1
 
@@ -121,10 +133,21 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         lines.append(
             f"Dialogue: 2,{_ts(0)},{_ts(duration)},Mark,,0,0,0,,{{\\an{an}\\alpha&H{alpha}&}}{_clean(strip_emoji(wm['text']))}"
         )
-    for start, end, text in group_words(words):
-        text = strip_emoji(text)
-        if text:
-            lines.append(f"Dialogue: 0,{_ts(start)},{_ts(end + 0.05)},Sub,,0,0,0,,{_clean(text).upper()}")
+    for group in word_groups(words):
+        tokens = [_clean(strip_emoji(w[2])).upper() for w in group]
+        if not any(tokens):
+            continue
+        for i, (ws, we, _) in enumerate(group):
+            nxt = group[i + 1][0] if i + 1 < len(group) else we + 0.05
+            parts = []
+            for j, tok in enumerate(tokens):
+                if not tok:
+                    continue
+                if j == i:  # the word being spoken: yellow and a little bigger
+                    parts.append("{\\c&H0000FFFF&\\fscx112\\fscy112}" + tok + "{\\c&H00FFFFFF&\\fscx100\\fscy100}")
+                else:
+                    parts.append(tok)
+            lines.append(f"Dialogue: 0,{_ts(ws)},{_ts(max(nxt, ws + 0.05))},Sub,,0,0,0,,{' '.join(parts)}")
     Path(path).write_text(header + "\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -134,7 +157,20 @@ def _logo_xy(position, margin=50):
     return x, y
 
 
-def ffmpeg_render(src, ass_name, out, workdir, duration, scale=1.0, logo=None, wm=None, overlays=()):
+def pick_window(words, dur, max_len=45.0):
+    """Skip dead air at the start; cap the length without cutting a word in half."""
+    start = 0.0
+    if words and words[0][0] > 1.2:
+        start = max(0.0, words[0][0] - 0.35)
+    end = min(dur, start + max_len)
+    for a, b, _ in words:  # a word spoken across the cut: finish it
+        if a < end < b:
+            end = min(dur, b + 0.3)
+            break
+    return start, end
+
+
+def ffmpeg_render(src, ass_name, out, workdir, duration, scale=1.0, logo=None, wm=None, overlays=(), window=None):
     # Bitrate chosen so a 60 s clip stays under Telegram's 20 MB download limit.
     # Quality-based encoding (CRF) with a bitrate ceiling so the file stays under MAX_BYTES.
     vbit = int(min(12000, (MAX_BYTES * 8 / 1000 / max(duration, 1)) - 192) * 0.92 * scale)
@@ -144,7 +180,7 @@ def ffmpeg_render(src, ass_name, out, workdir, duration, scale=1.0, logo=None, w
         f"[b]scale={W}:-2[fg];"
         f"[bg][fg]overlay=(W-w)/2:(H-h)/2,subtitles={ass_name}[base];"
     )
-    inputs = ["-i", str(src)]
+    inputs = (["-ss", f"{window[0]:.2f}", "-t", f"{window[1] - window[0]:.2f}"] if window else []) + ["-i", str(src)]
     # Text images (title on top, credit at the bottom), each: (png, y expression)
     for i, (png, y) in enumerate(overlays, start=1):
         inputs += ["-i", str(png)]
@@ -211,6 +247,12 @@ def render_clip(clip, cfg, workdir):
             diag(f"Legendas impossíveis ({str(e2)[:120]}); vídeo segue sem legendas")
             words = []
 
+    max_len = float((cfg.get("edit") or {}).get("max_seconds", 45))
+    window = pick_window(words, dur, max_len)
+    if window != (0.0, dur):
+        log(f"Corte: {window[0]:.1f}s → {window[1]:.1f}s (de {dur:.1f}s)")
+        words = [(a - window[0], b - window[0], t) for a, b, t in words if a >= window[0] and b <= window[1] + 0.3]
+    dur = window[1] - window[0]
     if clip.get("_ai_title"):
         from .titles import make_hook as ai_hook
         clip["_hook"] = ai_hook(clip, words, cfg) or clip["_hook"]
@@ -237,7 +279,7 @@ def render_clip(clip, cfg, workdir):
     log("A montar o vídeo vertical...")
     scale = 1.0
     for _ in range(3):
-        ffmpeg_render(raw.name, "subs.ass", out.name, workdir, dur, scale, logo, wm, overlays)
+        ffmpeg_render(raw.name, "subs.ass", out.name, workdir, dur, scale, logo, wm, overlays, window)
         if out.stat().st_size <= MAX_BYTES:
             break
         scale *= 0.8

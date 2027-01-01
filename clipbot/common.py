@@ -32,7 +32,7 @@ def redact(text):
     for pat in _SECRET_PATTERNS:
         text = pat.sub("[escondido]", text)
     for name in ("GEMINI_API_KEY", "TELEGRAM_BOT_TOKEN", "TWITCH_CLIENT_SECRET", "YT_CLIENT_SECRET",
-                 "YT_REFRESH_TOKEN", "TIKTOK_CLIENT_SECRET", "TIKTOK_REFRESH_TOKEN", "GH_TOKEN"):
+                 "YT_REFRESH_TOKEN", "TIKTOK_CLIENT_SECRET", "TIKTOK_REFRESH_TOKEN", "GH_TOKEN", "UPLOAD_POST_API_KEY"):
         value = os.environ.get(name)
         if value and len(value) > 6:
             text = text.replace(value, "[escondido]")

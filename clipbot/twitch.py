@@ -38,6 +38,51 @@ class Twitch:
         )
 
 
+def _normalize(c, login):
+    created = datetime.fromisoformat(c["created_at"].replace("Z", "+00:00"))
+    return {
+        "id": c["id"],
+        "platform": "twitch",
+        "url": c["url"],
+        "download_url": c["url"],
+        "title": c["title"],
+        "streamer": c["broadcaster_name"],
+        "channel_url": f"twitch.tv/{login}",
+        "views": c["view_count"],
+        "duration": c["duration"],
+        "created": created.astimezone(timezone.utc).isoformat(),
+        "language": c.get("language"),
+        "moment_group": f"twitch:{c['video_id']}" if c.get("video_id") else None,
+        "moment_t": c.get("vod_offset"),
+    }
+
+
+def fetch_category(games, since, languages, min_views, pages=3):
+    """Most-viewed clips of the whole GTA VI category (any channel), filtered by language."""
+    tw = Twitch()
+    out = []
+    for gid in tw.game_ids(games):
+        cursor = None
+        for _ in range(pages):
+            params = {"game_id": gid, "started_at": since.strftime("%Y-%m-%dT%H:%M:%SZ"), "first": 100}
+            if cursor:
+                params["after"] = cursor
+            r = requests.get(f"{API}/clips", headers=tw.headers, params=params, timeout=30)
+            r.raise_for_status()
+            body = r.json()
+            for c in body["data"]:
+                if c["view_count"] < min_views:
+                    continue
+                if languages and (c.get("language") or "").split("-")[0] not in languages:
+                    continue
+                out.append(_normalize(c, c["broadcaster_name"].lower()))
+            cursor = (body.get("pagination") or {}).get("cursor")
+            if not cursor:
+                break
+    diag(f"Twitch (categoria toda): {len(out)} clips de GTA com {min_views}+ views em {languages}")
+    return out
+
+
 def fetch(streamers, games, since):
     """Clips from Twitch, in the common format used by the bot."""
     if not streamers:

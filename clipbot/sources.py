@@ -48,6 +48,17 @@ def find_candidates(cfg, st):
         except Exception as e:
             diag(f"Erro ao procurar clips na {platform}: {e}")
 
+    cat = cfg["search"].get("twitch_category") or {}
+    if cat.get("enabled"):
+        try:
+            seen = {c["id"] for c in clips}
+            clips += [c for c in twitch.fetch_category(cfg["games"], since, cat.get("languages", ["en"]),
+                                                      cat.get("min_views", 300)) if c["id"] not in seen]
+        except SystemExit as e:
+            diag(f"twitch (categoria): {e}")
+        except Exception as e:
+            diag(f"Erro ao procurar na categoria da Twitch: {e}")
+
     used = [x for x in st["clips"].values() if x["status"] not in ("failed", "expired")]
     fresh = [
         c for c in clips
