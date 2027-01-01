@@ -13,6 +13,7 @@
  *   SESSION_SECRET         (secret)  any long random text (signs the login cookie)
  *   ADMIN_KEY              (secret)  any long random text (protects /admin)
  *   TIKTOK_VERIFICATION    (text, optional)  "tiktokXXXX.txt=tiktok-developers-site-verification=XXXX"
+ *                                            (several entries separated by commas)
  *   TERMS_URL, PRIVACY_URL (text, optional)  links shown in the footer
  */
 
@@ -26,8 +27,11 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     try {
-      if (env.TIKTOK_VERIFICATION) {
-        const [name, content] = env.TIKTOK_VERIFICATION.split(/=(.+)/);
+      // One or more "file=content" entries, separated by commas, spaces or new lines
+      // (e.g. one file for the sandbox and another for production).
+      for (const entry of (env.TIKTOK_VERIFICATION || "").split(/[\s,]+/)) {
+        if (!entry.includes("=")) continue;
+        const [name, content] = entry.split(/=(.+)/);
         if (url.pathname === "/" + name.trim()) return text(content.trim());
       }
       switch (url.pathname) {
