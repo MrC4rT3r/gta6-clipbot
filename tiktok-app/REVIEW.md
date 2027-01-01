@@ -31,9 +31,9 @@ Guarda como MP4 (máx. 50 MB). Se ficar maior, grava numa resolução mais baixa
 ```
 Personal tool that uploads my own edited GTA 6 highlight clips to my TikTok account, crediting original streamers.
 ```
-**Platforms:** Web → **Website URL:** o endereço do Worker
-**Terms of Service URL:** `https://mrc4rt3r.github.io/gta6-clipbot/terms.html`
-**Privacy Policy URL:** `https://mrc4rt3r.github.io/gta6-clipbot/privacy.html`
+**Platforms:** Web → **Website URL:** `https://vicecitymoments.gtaclipscityclips.workers.dev/`
+**Terms of Service URL:** `https://vicecitymoments.gtaclipscityclips.workers.dev/terms`
+**Privacy Policy URL:** `https://vicecitymoments.gtaclipscityclips.workers.dev/privacy`
 
 **Explain how each product and scope works:**
 ```

@@ -38,6 +38,8 @@ export default {
         case "/api/publish": return await publish(request, env);
         case "/api/status": return await status(request, env);
         case "/admin": return await admin(request, env);
+        case "/terms": return await legal(env, "terms");
+        case "/privacy": return await legal(env, "privacy");
         default: return new Response("Not found", { status: 404 });
       }
     } catch (e) {
@@ -263,6 +265,18 @@ async function admin(request, env) {
     <textarea rows="3" readonly onclick="this.select()">${esc(s.rt || "")}</textarea></div>`);
 }
 
+/* ---------------- terms & privacy, served on this same domain ---------------- */
+
+async function legal(env, which) {
+  const base = env.DOCS_BASE || "https://mrc4rt3r.github.io/gta6-clipbot";
+  const r = await fetch(`${base}/${which}.html`);
+  if (!r.ok) return new Response("Not available right now", { status: 502 });
+  let html = await r.text();
+  html = html.replace(/href="style\.css"/, `href="${base}/style.css"`)
+             .replace(/href="(terms|privacy)\.html"/g, 'href="/$1"');
+  return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
+}
+
 /* ---------------- helpers ---------------- */
 
 async function api(env, token, path, body) {
@@ -320,8 +334,8 @@ const json = (o, status = 200) => new Response(JSON.stringify(o), { status, head
 const text = (t) => new Response(t, { headers: { "Content-Type": "text/plain" } });
 
 function page(env, title, body) {
-  const terms = env.TERMS_URL || "https://mrc4rt3r.github.io/gta6-clipbot/terms.html";
-  const privacy = env.PRIVACY_URL || "https://mrc4rt3r.github.io/gta6-clipbot/privacy.html";
+  const terms = env.TERMS_URL || "/terms";
+  const privacy = env.PRIVACY_URL || "/privacy";
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
 <style>
