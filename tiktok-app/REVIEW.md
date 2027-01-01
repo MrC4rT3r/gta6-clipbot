@@ -5,7 +5,7 @@
 Grava o ecrã do PC (Windows: **Win + G → Gravar**; Mac: **Cmd + Shift + 5**), com o browser em ecrã inteiro
 e a **barra de endereço visível** o tempo todo.
 
-1. Abre `https://vicecitymoments.O-TEU-NOME.workers.dev` e espera 2–3 segundos no ecrã inicial
+1. Abre `https://vicecitymoments.gtaclipscityclips.workers.dev/` e espera 2–3 segundos no ecrã inicial
    (mostra o título, o texto e os scopes).
 2. Carrega em **Continue with TikTok**.
 3. No ecrã do TikTok, entra com a tua conta (a que está na sandbox) e carrega em **Authorize / Autorizar**.
