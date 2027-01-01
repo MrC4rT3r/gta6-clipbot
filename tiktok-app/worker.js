@@ -155,6 +155,11 @@ async function home(request, env) {
             return;
           }
           if (s.status === "FAILED") { msg.className = "err"; msg.textContent = "TikTok could not publish: " + (s.reason || ""); refresh(); return; }
+          if (s.status === "ERROR" && i >= 2) {
+            msg.className = "err";
+            msg.textContent = "Uploaded, but the status check failed: " + (s.reason || "") + " — check your TikTok profile.";
+            return;
+          }
           msg.textContent = "TikTok is processing the video… (" + (s.status || "…") + ")";
         }
         msg.textContent = "Still processing. It may take a few minutes to appear on your profile.";
@@ -267,8 +272,12 @@ async function status(request, env) {
   const s = await getSession(request, env);
   if (!s) return json({ error: "Please log in again" }, 401);
   const id = new URL(request.url).searchParams.get("id");
-  const r = await api(env, s.at, "/post/publish/status/fetch/", { publish_id: id });
-  return json({ status: r.data?.status, reason: r.data?.fail_reason });
+  try {
+    const r = await api(env, s.at, "/post/publish/status/fetch/", { publish_id: id });
+    return json({ status: r.data?.status || "UNKNOWN", reason: r.data?.fail_reason });
+  } catch (e) {
+    return json({ status: "ERROR", reason: String(e.message || e) });
+  }
 }
 
 /* ---------------- owner-only: get the refresh token for the bot ---------------- */
